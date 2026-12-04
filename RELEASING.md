@@ -7,7 +7,7 @@ The [BigWigs packager](https://github.com/BigWigsMods/packager) does the packagi
 
 | What | Where |
 | --- | --- |
-| CurseForge project | Not created yet. Its ID goes in the TOC as `## X-Curse-Project-ID: <id>` |
+| CurseForge project | ID 1850158, in the TOC as `## X-Curse-Project-ID: 1850158` |
 | GitHub repo | https://github.com/whirka/WoW-WhirkasMacroManager |
 | Workflow | `.github/workflows/release.yml` |
 | Packager settings | `.pkgmeta`: package name, changelog file, files left out of the zip |
@@ -73,10 +73,10 @@ Without GitHub Actions, build the zip locally and upload it on the project's **F
 
 The zip is `.release\WhirkasMacroManager-vX.Y.Z.zip`. Pick the game version from CurseForge's list, and paste the version's `CHANGELOG.md` section as the notes. Still tag the commit, so the repo records what was released.
 
-## One-time setup (to do before the first release)
+## One-time setup (done)
 
 1. Name: Whirka's Macro Manager (chosen by the user). Renaming after the first release means players lose their backups (see CLAUDE.md for what a rename touches).
-2. **Create the CurseForge project**, and add its ID to the TOC as `## X-Curse-Project-ID: <id>`.
-3. GitHub repo `whirka/WoW-WhirkasMacroManager` (created; push `main`).
-4. **Store a CurseForge API token** as the repository secret `CFAPIKEY`.
-5. **Upload the logo**, `media/icon-400.png`, and paste `docs/curseforge-description.md` into the project's description.
+2. CurseForge project 1850158, in the TOC.
+3. GitHub repo `whirka/WoW-WhirkasMacroManager`, `main` pushed.
+4. CurseForge API token stored as the repository secret `CFAPIKEY`.
+5. Logo (`media/icon-400.png`) and description (`docs/curseforge-description.md`) go on the CurseForge project page by hand.

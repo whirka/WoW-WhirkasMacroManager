@@ -4,7 +4,7 @@
 # Needs repository secrets (Settings > Secrets and variables > Actions):
 #   CFAPIKEY  - a CurseForge API token: https://authors.curseforge.com/account/api-tokens
 #               (the packager reads it as the CF_API_KEY environment variable)
-# and "## X-Curse-Project-ID: <id>" in WhirkasMacroManager.toc (not there yet: see
+# and "## X-Curse-Project-ID: 1850158" in WhirkasMacroManager.toc (see
 # RELEASING.md). Without them the zip is still built and attached to the
 # GitHub release.
 name: Release

@@ -1,8 +1,8 @@
 # Whirka's Macro Manager
 
-## Unreleased
+## v0.1.0-beta
 
-First version.
+First beta.
 
 - Automatic backups of your macros at login and logout, whenever they've changed (the last 10 per character are kept; choose how many in Settings). Back up by hand at any time with `/mm backup`: those are kept until you delete them.
 - Restore a backup, all of it or just the macros you tick. Optionally delete macros the backup doesn't have, to get back exactly what you had.
