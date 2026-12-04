@@ -19,8 +19,13 @@ ns.DEFAULTS = {
 	-- Macros other players sent, waiting to be reviewed. Newest first:
 	-- { from, time, text (the export string), count, names }
 	inbox = {},
+	-- Named sets of macros, saved to load later: { name, time, macros }
+	sets = {},
+	-- Macros moved out of the game's list to free slots, waiting to be put
+	-- back: { name, icon, body, scope, time, char }
+	storage = {},
 	log = {},
 }
 
 -- Lists: filled from the defaults only when missing, never merged
-ns.LIST_KEYS = { backups = true, inbox = true, log = true }
+ns.LIST_KEYS = { backups = true, inbox = true, sets = true, storage = true, log = true }

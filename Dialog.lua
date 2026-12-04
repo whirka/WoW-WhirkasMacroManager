@@ -51,6 +51,14 @@ text:SetWidth(WIDTH - 32)
 text:SetJustifyH("CENTER")
 text:SetSpacing(2)
 
+-- A one-line text box, for questions that want a typed answer (ns.AskText)
+local INPUT_H = 30
+local input = CreateFrame("EditBox", "WhirkasMacroManagerDialogInput", frame, "InputBoxTemplate")
+input:SetSize(WIDTH - 80, 22)
+input:SetAutoFocus(false)
+input:SetMaxLetters(60)
+input:Hide()
+
 local buttons = {}
 for i = 1, 3 do
 	local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -68,14 +76,27 @@ local Next
 local function Close(fn)
 	local d = current
 	current = nil
+	local typed = d.input and strtrim(input:GetText() or "")
+	input:ClearFocus()
+	input:Hide()
 	frame:Hide()
-	if fn then fn(d.data) end
+	if fn then fn(d.data, typed) end
 	C_Timer.After(0, Next)
 end
 
 local function Present(d)
 	current = d
 	text:SetText(d.text)
+	if d.input then
+		input:ClearAllPoints()
+		input:SetPoint("TOP", text, "BOTTOM", 0, -10)
+		input:SetText(d.input)
+		input:Show()
+		input:SetFocus()
+		input:HighlightText()
+		input:SetScript("OnEnterPressed", function() Close(d.buttons[1].fn) end)
+		input:SetScript("OnEscapePressed", function() Close(d.buttons[#d.buttons].fn) end)
+	end
 	local total = 0
 	for i, b in ipairs(buttons) do
 		local spec = d.buttons[i]
@@ -100,7 +121,7 @@ local function Present(d)
 			x = x + b:GetWidth() + 10
 		end
 	end
-	frame:SetHeight(12 + 20 + 10 + text:GetStringHeight() + 16 + BUTTON_H + 14)
+	frame:SetHeight(12 + 20 + 10 + text:GetStringHeight() + (d.input and INPUT_H or 0) + 16 + BUTTON_H + 14)
 	frame:Show()
 end
 
@@ -111,8 +132,10 @@ Next = function()
 end
 
 -- Asks the player something.
--- d: text, buttons = { { label = "Yes", fn = function(data) end }, ... } (up
--- to 3; the last is the "no" choice), data (passed to the chosen fn)
+-- d: text, buttons = { { label = "Yes", fn = function(data, typed) end }, ... }
+-- (up to 3; the last is the "no" choice), data (passed to the chosen fn),
+-- input (optional: show a text box starting with this text; what's typed is
+-- passed to the chosen fn, trimmed)
 function ns.Confirm(d)
 	table.insert(queue, d)
 	Next()
@@ -124,5 +147,19 @@ function ns.ConfirmYesNo(message, onYes, onNo, data)
 		text = message,
 		data = data,
 		buttons = { { label = YES or "Yes", fn = onYes }, { label = NO or "No", fn = onNo } },
+	})
+end
+
+-- Asks for some text; onOk(text) unless cancelled or left empty
+function ns.AskText(message, default, okLabel, onOk)
+	ns.Confirm({
+		text = message,
+		input = default or "",
+		buttons = {
+			{ label = okLabel or OKAY or "OK", fn = function(_, typed)
+				if typed and typed ~= "" then onOk(typed) end
+			end },
+			{ label = CANCEL or "Cancel" },
+		},
 	})
 end

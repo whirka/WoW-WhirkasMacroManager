@@ -15,7 +15,7 @@ Players keep export strings for years and carry backups across versions. Every r
 
 | File | What |
 | --- | --- |
-| `WhirkasMacroManager.toc` | Load order: Libs (LibStub, LibDeflate), Defaults, Codec, Logic, Core, Dialog, Widgets, Macros, Backup, Comm, Review, UI. |
+| `WhirkasMacroManager.toc` | Load order: Libs (LibStub, LibDeflate), Defaults, Codec, Logic, Core, Dialog, Widgets, Macros, Backup, Storage, Comm, Review, UI. |
 | `Libs/` | Bundled libraries, copied unchanged: LibStub (public domain) and LibDeflate 1.0.2 (zlib licence), from Questie's copies. Not linted. Never edit them; to update, replace the file with a newer release. |
 | `Defaults.lua` | Default settings. `ns.LIST_KEYS` are lists, filled only when missing (never merged). |
 | `Codec.lua` | **No game API** (only LibDeflate), unit-tested. Base64, Adler-32, length-prefixed fields, `Encode` / `Decode` of export strings, `CleanMacro`, `Fingerprint`. |
@@ -25,12 +25,13 @@ Players keep export strings for years and carry backups across versions. Every r
 | `Widgets.lua` | Window, button, checkbox, cycle button, list rows, scrolling list, multi-line text box, macro tooltip. |
 | `Macros.lua` | Reading macros (`ns.ReadMacros`) and carrying out an import plan (`ns.ApplyPlan`). |
 | `Backup.lua` | Backups: automatic at login / logout when changed, by hand, before every import. |
+| `Storage.lua` | Storage (macros moved out of the game's list to free slots) and sets (named groups of macros to load later). |
 | `Comm.lua` | Sending and receiving macros: offer, accept, throttled parts, inbox. |
-| `Review.lua` | The text window (export / paste) and the review window (every import and restore). |
-| `UI.lua` | The main window (Macros, Backups, Inbox, Settings tabs), the send dialog, the Options > AddOns entry. |
+| `Review.lua` | The text window (export / paste) and the review window (every import, restore, load of a set and put-back from storage). |
+| `UI.lua` | The main window (Macros, Storage, Sets, Backups, Inbox, Settings tabs; `TickList` is the searchable checkbox list), the send dialog, the Options > AddOns entry. |
 | `spec/` | busted tests. `load_spec.lua` loads every TOC file against stand-ins for the game, and sends macros between pretend players. |
 
-Saved data is account-wide, in `WhirkasMacroManagerDB`: settings, `backups` (newest first, each with its macros), `inbox` (received export strings) and `log`.
+Saved data is account-wide, in `WhirkasMacroManagerDB`: settings, `backups` (newest first, each with its macros), `inbox` (received export strings), `sets`, `storage` and `log`.
 
 ## Commands
 
@@ -55,6 +56,10 @@ Machine-specific paths (the game folder, the account folder) are in `CLAUDE.loca
 - **Macros:** account macros are indexes 1..`MAX_ACCOUNT_MACROS`, character macros after. The game keeps each sorted by name, so indexes move on every change: `ApplyPlan` finds each macro again by name and text right before changing it (deletes only an exact match). Changing macros is refused in combat.
 - **Imports** (`Logic.PlanImport`): per macro, the same name and text (and icon) → "you have it already"; same name → replace / rename ("Name 2") / skip, as chosen; else new. No room → skipped. Restoring a backup can be "exact": also deletes the player's macros the backup doesn't have (only in the target scope), which forces replace. Macros over 255 letters are marked, never cut. Macros using `/run`, `/script`, `/console`, `/dump`, `/tinspect` or `/click` are flagged with a warning.
 - **Backups:** `fingerprint` (Codec) tells whether macros changed since the character's last backup. Automatic ones (`auto`, `before`) are pruned to `keepAutoBackups` per character; `manual` ones (by hand, or "Keep") never are. No automatic backup when the game reports zero macros (they may not be loaded yet).
+- **Comparing a backup** (Compare / restore): the review window in restore mode also lists the player's macros the backup doesn't have (`plan.unmatched`: "only in yours", staying or deleted with exact), and a replacement's tooltip shows the player's current text (`outcome.old`).
+- **Storage:** moving takes a backup, saves copies (`Logic.Keep`, plus `time` and `char`), then deletes the macros (exact matches only). Putting back is a review import; `onDone(imported)` gets the original entries that are now in the game, and only those leave storage. Macros leave the action bars when moved; putting back doesn't restore bar positions.
+- **Sets:** `{ name, time, macros }`, names unique ignoring case (saving over one asks). Loading is a review import with "replace" as the starting choice.
+- **Search** (`Logic.Filter`): name or text, any case, plain text (not a pattern). "Tick all" ticks only what's shown.
 - **Sending** (`Comm.lua`, prefix `WhirkasMacroMgr`): offer `O` (whisper, or party / raid / guild), answer `A` / `N` / `B`; each accepter gets the export string whispered in 220-character parts `D`, through a queue throttled to 8 at once then 1 a second; the receiver decodes it like a paste and answers `K` / `F`. Offers time out after 90 s, stalled transfers after 45 s. One transfer per sender at a time. Received text goes to the inbox, never straight into macros. The `acceptFrom` setting declines offers without asking.
 - **Text from other players** (names, macro text) is shown through `Logic.Plain`, which doubles `|` so it can't inject colour codes, links or textures.
 

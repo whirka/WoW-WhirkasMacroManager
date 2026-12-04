@@ -61,6 +61,8 @@ local HELP = {
 	"|cffffff00/mm export|r - all your macros as text to copy",
 	"|cffffff00/mm import|r - paste macros someone exported",
 	"|cffffff00/mm send [player]|r - send the macros ticked in /mm to a player",
+	"|cffffff00/mm storage|r - macros you moved out of your macro list",
+	"|cffffff00/mm sets|r - your saved sets of macros",
 	"|cffffff00/mm inbox|r - macros other players sent you",
 	"|cffffff00/mm log [number]|r - what Whirka's Macro Manager did recently (default: last 20)",
 }
@@ -85,6 +87,10 @@ SlashCmdList.WHIRKASMACROMANAGER = function(msg)
 		ns.ShowWindow("backups")
 	elseif cmd == "inbox" then
 		ns.ShowWindow("inbox")
+	elseif cmd == "storage" then
+		ns.ShowWindow("storage")
+	elseif cmd == "sets" or cmd == "set" then
+		ns.ShowWindow("sets")
 	elseif cmd == "export" then
 		ns.ShowExportText(ns.AllMacros(), "All your macros")
 	elseif cmd == "import" then

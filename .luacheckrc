@@ -34,7 +34,7 @@ read_globals = {
 	-- Frames and UI
 	"CreateFrame", "UIParent", "GameTooltip", "GameTooltip_Hide", "ChatFontNormal",
 	"InterfaceOptions_AddCategory",
-	"YES", "NO", "ACCEPT", "DECLINE", "CLOSE", "CANCEL",
+	"YES", "NO", "OKAY", "ACCEPT", "DECLINE", "CLOSE", "CANCEL",
 
 	-- Macros
 	"GetNumMacros", "GetMacroInfo", "CreateMacro", "EditMacro", "DeleteMacro",

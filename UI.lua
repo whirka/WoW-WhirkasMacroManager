@@ -1,6 +1,7 @@
--- Whirka's Macro Manager: the main window (/mm) with its tabs: Macros (tick macros to
--- export or send), Backups, Inbox and Settings. Also the send dialog, and an
--- entry under Options > AddOns that opens the window.
+-- Whirka's Macro Manager: the main window (/mm) with its tabs: Macros (tick
+-- macros to export, send, save as a set or move to storage), Storage, Sets,
+-- Backups, Inbox and Settings. Also the send dialog, and an entry under
+-- Options > AddOns that opens the window.
 
 local _, ns = ...
 local Logic, W = ns.Logic, ns.W
@@ -10,22 +11,12 @@ local tabs, pages, refreshers = {}, {}, {}
 
 local TABS = {
 	{ key = "macros", label = "Macros" },
+	{ key = "storage", label = "Storage" },
+	{ key = "sets", label = "Sets" },
 	{ key = "backups", label = "Backups" },
 	{ key = "inbox", label = "Inbox" },
 	{ key = "settings", label = "Settings" },
 }
-
--- Ticked macros, by scope, name and text (indexes change as macros do)
-local ticked = {}
-local function Key(m) return m.scope .. "\1" .. m.name .. "\1" .. m.body end
-
-function ns.TickedMacros()
-	local out = {}
-	for _, m in ipairs(ns.AllMacros()) do
-		if ticked[Key(m)] then table.insert(out, m) end
-	end
-	return out
-end
 
 local function Footer(page, buttons)
 	local prev
@@ -37,44 +28,69 @@ local function Footer(page, buttons)
 	end
 end
 
--- Macros tab ------------------------------------------------------------------
+local function Tag(m)
+	return m.scope == "character" and "Character" or "Account"
+end
 
-local function MakeMacrosPage(page)
+-- A list of macros with checkboxes and a search box.
+--   items(): the macros to show; keyOf(m): what a tick is remembered by
+--   describe(row, m): fills in the row's tag and detail
+-- Returns Ticked() (the ticked macros, in list order) and Refresh(note).
+local function TickList(page, name, items, keyOf, describe)
+	local ticked = {}
 	local count = W.Label(page, nil, "GameFontHighlightSmall")
-	local list = W.List(page, "WhirkasMacroManagerMacroList", 26, true)
+	local list = W.List(page, name, 26, true)
 	list.scroll:SetPoint("TOPLEFT", 4, -30)
 	list.scroll:SetPoint("BOTTOMRIGHT", -26, 34)
 
-	local all = W.Button(page, "Tick all", 90, function()
-		for _, m in ipairs(ns.AllMacros()) do ticked[Key(m)] = true end
+	local search = CreateFrame("EditBox", name .. "Search", page, "InputBoxTemplate")
+	search:SetSize(160, 20)
+	search:SetPoint("TOPRIGHT", -10, -3)
+	search:SetAutoFocus(false)
+	search:SetScript("OnTextChanged", function() ns.RefreshWindow() end)
+	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	search:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	W.Tooltip(search, "Search", "Shows only macros whose name or text contains what you type. Escape clears it.")
+	local searchLabel = W.Label(page, "Search:", "GameFontNormalSmall")
+	searchLabel:SetPoint("RIGHT", search, "LEFT", -8, 0)
+
+	local function Shown()
+		return Logic.Filter(items(), search:GetText())
+	end
+	local all = W.Button(page, "Tick all", 80, function()
+		for _, m in ipairs(Shown()) do ticked[keyOf(m)] = true end
 		ns.RefreshWindow()
 	end)
 	all:SetPoint("TOPLEFT", 4, -2)
-	local none = W.Button(page, "Untick all", 90, function()
+	W.Tooltip(all, "Tick all", "Ticks every macro shown (with a search, only the ones found).")
+	local none = W.Button(page, "Untick all", 80, function()
 		ticked = {}
 		ns.RefreshWindow()
 	end)
 	none:SetPoint("LEFT", all, "RIGHT", 6, 0)
-	count:SetPoint("LEFT", none, "RIGHT", 12, 0)
-	count:SetPoint("RIGHT", page, "RIGHT", -8, 0)
+	count:SetPoint("LEFT", none, "RIGHT", 10, 0)
+	count:SetPoint("RIGHT", searchLabel, "LEFT", -8, 0)
 
-	Footer(page, {
-		{ "Export", 110, function() ns.ShowExportText(ns.TickedMacros(), "Your ticked macros") end,
-			"The ticked macros as text, to copy and keep or share." },
-		{ "Send...", 110, function() ns.OpenSend() end,
-			"Send the ticked macros to a player, your party, raid or guild. They need Whirka's Macro Manager, and are asked first." },
-		{ "Import...", 110, function() ns.ShowImportText() end,
-			"Paste macros someone exported. You review them before anything changes." },
-		{ "Back up now", 120, function() ns.BackupNow() end,
-			"Save a copy of all your macros now. Backups made this way are kept until you delete them." },
-	})
-
-	table.insert(refreshers.macros, function()
-		local now = ns.ReadMacros()
+	local handle = {}
+	function handle.Ticked()
+		local out = {}
+		for _, m in ipairs(items()) do
+			if ticked[keyOf(m)] then table.insert(out, m) end
+		end
+		return out
+	end
+	function handle.Refresh(note)
+		local everything, shown = items(), Shown()
 		local n = 0
-		list:SetData(ns.AllMacros(now), function(row, m)
-			local key = Key(m)
-			if ticked[key] then n = n + 1 end
+		for _, m in ipairs(everything) do
+			if ticked[keyOf(m)] then n = n + 1 end
+		end
+		list:SetData(shown, function(row, m)
+			local key = keyOf(m)
+			row.check:Show()
 			row.check:SetChecked(ticked[key] and true or false)
 			local function Toggle()
 				ticked[key] = not ticked[key] or nil
@@ -84,16 +100,143 @@ local function MakeMacrosPage(page)
 			row:SetScript("OnClick", Toggle)
 			row.icon:SetTexture(W.IconPath(m.icon))
 			row.name:SetText(Logic.Plain(m.name))
-			row.tag:SetText(m.scope == "character" and "Character" or "Account")
-			row.detail:SetText(Logic.Plain(Logic.FirstLine(m.body)))
+			describe(row, m)
 			row:SetScript("OnEnter", function(self) W.MacroTooltip(self, m) end)
 			row:SetScript("OnLeave", GameTooltip_Hide)
 		end)
-		local limits = ns.MacroLimits()
-		count:SetText(("%d ticked.   Account: %d / %d   Character: %d / %d"):format(
-			n, #now.account, limits.account, #now.character, limits.character))
+		local text = ("%d ticked"):format(n)
+		if #shown < #everything then text = text .. (", %d of %d shown"):format(#shown, #everything) end
+		count:SetText(text .. (note or ""))
+	end
+	return handle
+end
+
+-- Macros tab ------------------------------------------------------------------
+
+local macroList
+
+-- Ticked by scope, name and text: indexes change as macros do
+local function MacroKey(m) return m.scope .. "\1" .. m.name .. "\1" .. m.body end
+
+function ns.TickedMacros()
+	return macroList and macroList.Ticked() or {}
+end
+
+local function MakeMacrosPage(page)
+	macroList = TickList(page, "WhirkasMacroManagerMacroList", function() return ns.AllMacros() end, MacroKey,
+		function(row, m)
+			row.tag:SetText(Tag(m))
+			row.detail:SetText(Logic.Plain(Logic.FirstLine(m.body)))
+		end)
+
+	Footer(page, {
+		{ "Export", 80, function() ns.ShowExportText(ns.TickedMacros(), "Your ticked macros") end,
+			"The ticked macros as text, to copy and keep or share." },
+		{ "Send...", 80, function() ns.OpenSend() end,
+			"Send the ticked macros to a player, your party, raid or guild. They need Whirka's Macro Manager, and are asked first." },
+		{ "Import...", 86, function() ns.ShowImportText() end,
+			"Paste macros someone exported. You review them before anything changes." },
+		{ "Back up now", 106, function() ns.BackupNow() end,
+			"Save a copy of all your macros now. Backups made this way are kept until you delete them." },
+		{ "Save as set...", 112, function() ns.AskSaveSet(ns.TickedMacros()) end,
+			"Save the ticked macros under a name, to load them again any time (Sets tab). Your macros don't change." },
+		{ "Move to storage", 128, function() ns.MoveToStorage(ns.TickedMacros()) end,
+			"Take the ticked macros out of your macro list to free their slots. Whirka's Macro Manager keeps them in the Storage tab until you put them back." },
+	})
+
+	table.insert(refreshers.macros, function()
+		local now, limits = ns.ReadMacros(), ns.MacroLimits()
+		macroList.Refresh(("   Account %d/%d, character %d/%d"):format(
+			#now.account, limits.account, #now.character, limits.character))
 	end)
 end
+
+-- Storage tab -----------------------------------------------------------------
+
+local function MakeStoragePage(page)
+	local stored = TickList(page, "WhirkasMacroManagerStorageList", function() return ns.db.storage end,
+		function(m) return m end,
+		function(row, m)
+			row.tag:SetText(Tag(m))
+			row.detail:SetText(("%s, from %s"):format(date("%b %d", m.time or 0), m.char or "?"))
+		end)
+
+	Footer(page, {
+		{ "Put back...", 110, function() ns.PutBack(stored.Ticked()) end,
+			"Put the ticked macros back in your macro list. You review them first; those put back leave storage." },
+		{ "Export", 90, function() ns.ShowExportText(stored.Ticked(), "Stored macros") end,
+			"The ticked macros as text, to copy and keep or share." },
+		{ "Delete", 90, function() ns.DeleteFromStorage(stored.Ticked()) end,
+			"Delete the ticked macros from storage for good." },
+	})
+
+	table.insert(refreshers.storage, function()
+		stored.Refresh(#ns.db.storage == 0 and "   Storage is empty: tick macros in the Macros tab, then Move to storage." or nil)
+	end)
+end
+
+-- Sets tab --------------------------------------------------------------------
+
+local function MakeSetsPage(page)
+	local chosen
+	local note = W.Label(page, nil, "GameFontHighlightSmall")
+	note:SetPoint("TOPLEFT", 6, -6)
+	note:SetPoint("RIGHT", page, "RIGHT", -8, 0)
+	local list = W.List(page, "WhirkasMacroManagerSetList", 26, false)
+	list.scroll:SetPoint("TOPLEFT", 4, -30)
+	list.scroll:SetPoint("BOTTOMRIGHT", -26, 34)
+
+	local function Need()
+		if not chosen then ns.Print("Click a set in the list first.") end
+		return chosen
+	end
+	Footer(page, {
+		{ "Load...", 100, function() if Need() then ns.LoadSet(chosen) end end,
+			"Bring the set's macros into your macro list. You review them first; macros with the same name are replaced unless you choose otherwise." },
+		{ "Export", 90, function()
+			if Need() then ns.ShowExportText(chosen.macros, "The set " .. Logic.Plain(chosen.name)) end
+		end, "The set as text, to copy and keep or share." },
+		{ "Delete", 90, function() if Need() then ns.DeleteSet(chosen) end end },
+	})
+
+	table.insert(refreshers.sets, function()
+		local sets = ns.db.sets
+		note:SetText(#sets == 0 and "No sets yet. Tick macros in the Macros tab, then Save as set: for example your raid macros, or your PvP ones." or
+			"Click a set, then Load to bring its macros into your macro list. Hover over a set to see what's in it.")
+		local still = false
+		list:SetData(sets, function(row, set)
+			if set == chosen then
+				still = true
+				row.selected:Show()
+			end
+			row.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_10")
+			row.name:SetText(Logic.Plain(set.name))
+			row.tag:SetText(("%d macro%s"):format(#set.macros, ns.S(#set.macros)))
+			local names = {}
+			for i, m in ipairs(set.macros) do
+				if i > 8 then
+					table.insert(names, "...")
+					break
+				end
+				table.insert(names, m.name)
+			end
+			row.detail:SetText(Logic.Plain(table.concat(names, ", ")))
+			row:SetScript("OnClick", function()
+				chosen = set
+				ns.RefreshWindow()
+			end)
+			row:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(Logic.Plain(set.name), 1, 0.82, 0)
+				for _, m in ipairs(set.macros) do GameTooltip:AddLine(Logic.Plain(m.name), 1, 1, 1) end
+				GameTooltip:Show()
+			end)
+			row:SetScript("OnLeave", GameTooltip_Hide)
+		end)
+		if not still then chosen = nil end
+	end)
+end
+
 
 -- Backups tab -----------------------------------------------------------------
 
@@ -112,15 +255,15 @@ local function MakeBackupsPage(page)
 	end
 	Footer(page, {
 		{ "Back up now", 120, function() ns.BackupNow() end },
-		{ "Restore...", 110, function()
+		{ "Compare / restore...", 150, function()
 			if not Need() then return end
 			local b = chosen
-			local title = "Restore the backup from " .. ns.BackupTitle(b)
+			local title = "The backup from " .. ns.BackupTitle(b) .. ", compared with your macros now"
 			if b.char ~= ns.CharKey() then
 				title = title .. "\n|cffff8000Made on another character: its character macros go to this one.|r"
 			end
 			ns.Review(b.macros, { title = title, restore = true })
-		end, "Look over the backup's macros and put them back. Yours are backed up first." },
+		end, "See what's different between the backup and your macros now (hover over a macro for its text), then put back what you choose. Yours are backed up first." },
 		{ "Export", 90, function()
 			if Need() then ns.ShowExportText(chosen.macros, "Backup from " .. ns.BackupTitle(chosen)) end
 		end, "The backup as text, to copy and keep somewhere else." },
@@ -262,7 +405,7 @@ local function MakeSettingsPage(page)
 	help:SetPoint("TOPLEFT", 14, y - 10)
 	help:SetPoint("RIGHT", page, "RIGHT", -14, 0)
 	help:SetSpacing(3)
-	help:SetText("Commands: /mm (this window), /mm backup, /mm export, /mm import, /mm send <player>, /mm inbox, /mm log.\n\n" ..
+	help:SetText("Commands: /mm (this window), /mm backup, /mm export, /mm import, /mm send <player>, /mm storage, /mm sets, /mm inbox, /mm log. /wmm works too, if another addon uses /mm.\n\n" ..
 		"Sending needs the other player to have Whirka's Macro Manager too. Anyone can import an export string, wherever you share it.\n\n" ..
 		"Backups and settings are shared by all your characters.")
 
@@ -288,10 +431,11 @@ end
 
 local function MakeWindow()
 	win = W.Window("WhirkasMacroManagerWindow", "Whirka's Macro Manager", 720, 520)
-	local makers = { macros = MakeMacrosPage, backups = MakeBackupsPage, inbox = MakeInboxPage, settings = MakeSettingsPage }
+	local makers = { macros = MakeMacrosPage, storage = MakeStoragePage, sets = MakeSetsPage,
+		backups = MakeBackupsPage, inbox = MakeInboxPage, settings = MakeSettingsPage }
 	for i, t in ipairs(TABS) do
-		local b = W.Button(win, t.label, 110, function() ShowTab(t.key) end)
-		b:SetPoint("TOPLEFT", 14 + (i - 1) * 114, -30)
+		local b = W.Button(win, t.label, 106, function() ShowTab(t.key) end)
+		b:SetPoint("TOPLEFT", 14 + (i - 1) * 111, -30)
 		tabs[t.key] = b
 		local page = CreateFrame("Frame", nil, win)
 		page:SetPoint("TOPLEFT", 12, -58)

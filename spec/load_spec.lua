@@ -227,7 +227,12 @@ describe("Whirka's Macro Manager in a pretend game", function()
 		Add(p, "Mount", "/cast Horse", true)
 		p.ns.TakeBackup("manual")
 		p.ns.AddToInbox({ from = "Bob", time = 0, text = p.ns.Codec.Encode(p.ns.AllMacros()), count = 2, names = "Heal, Mount" })
-		for _, tab in ipairs({ "macros", "backups", "inbox", "settings" }) do p.ns.ShowWindow(tab) end
+		p.ns.SaveSet("Raid", p.ns.AllMacros())
+		p.ns.DoMoveToStorage({ p.ns.AllMacros()[1] })
+		for _, tab in ipairs({ "macros", "storage", "sets", "backups", "inbox", "settings" }) do p.ns.ShowWindow(tab) end
+		p.env.SlashCmdList.WHIRKASMACROMANAGER("storage")
+		p.env.SlashCmdList.WHIRKASMACROMANAGER("sets")
+		p.ns.AskText("Name it:", "x", "Save", function() end)
 		p.env.SlashCmdList.WHIRKASMACROMANAGER("export")
 		p.env.SlashCmdList.WHIRKASMACROMANAGER("import")
 		p.ns.Review(p.ns.AllMacros(), { title = "Test", restore = true })
@@ -236,6 +241,74 @@ describe("Whirka's Macro Manager in a pretend game", function()
 		p.Fire("UPDATE_MACROS")
 		p.env.SlashCmdList.WHIRKASMACROMANAGER("log")
 		p.env.SlashCmdList.WHIRKASMACROMANAGER("") -- closes it
+	end)
+
+	it("moves macros to storage, and puts them back through the review", function()
+		local p = Join(NewWorld(), "Alice")
+		Add(p, "Heal")
+		Add(p, "Taunt")
+		Add(p, "Mount", "/cast Horse", true)
+		local db = p.env.WhirkasMacroManagerDB
+		p.ns.ConfirmYesNo = function(_, onYes) onYes() end
+		local all = p.ns.AllMacros() -- Heal, Taunt, then the character's Mount
+		p.ns.MoveToStorage({ all[1], all[3] })
+		assert.equals(2, #db.storage)
+		assert.equals(1, #p.store.account)
+		assert.equals("Taunt", p.store.account[1].name)
+		assert.equals(0, #p.store.character)
+		assert.equals("before", db.backups[1].kind) -- backed up first
+
+		p.ns.PutBack({ db.storage[2] }) -- Mount
+		p.ns.ReviewImport()
+		assert.equals("Mount", p.store.character[1].name)
+		assert.equals(1, #db.storage) -- what went back left storage
+		assert.equals("Heal", db.storage[1].name)
+
+		p.ns.DeleteFromStorage({ db.storage[1] })
+		assert.equals(0, #db.storage)
+	end)
+
+	it("saves sets, and loads them replacing same-name macros", function()
+		local p = Join(NewWorld(), "Alice")
+		Add(p, "Heal", "/cast Heal")
+		Add(p, "Taunt")
+		local db = p.env.WhirkasMacroManagerDB
+		p.ns.AskText = function(_, _, _, onOk) onOk("Raid") end
+		p.ns.AskSaveSet(p.ns.AllMacros())
+		assert.equals(1, #db.sets)
+		assert.equals("Raid", db.sets[1].name)
+		assert.equals(2, #db.sets[1].macros)
+
+		local asked
+		p.ns.ConfirmYesNo = function(text, onYes)
+			asked = text
+			onYes()
+		end
+		p.ns.SaveSet("raid", { p.ns.AllMacros()[1] }) -- the same name, any case
+		assert.truthy(asked:find("already have a set"))
+		assert.equals(1, #db.sets)
+		assert.equals(1, #db.sets[1].macros)
+
+		p.env.EditMacro(1, "Heal", 134400, "/cast Big Heal")
+		p.ns.LoadSet(db.sets[1])
+		p.ns.ReviewImport()
+		assert.truthy(asked:find("replaces 1"))
+		assert.equals("/cast Heal", p.store.account[1].body)
+		assert.equals(2, #p.store.account)
+
+		p.ns.DeleteSet(db.sets[1])
+		assert.equals(0, #db.sets)
+	end)
+
+	it("compares a backup with the macros now, including ones only in yours", function()
+		local p = Join(NewWorld(), "Alice")
+		Add(p, "Heal")
+		local backup = p.ns.TakeBackup("manual")
+		Add(p, "Extra")
+		p.ns.Review(backup.macros, { title = "Test", restore = true })
+		local plan = p.ns.Logic.PlanImport(backup.macros, p.ns.ReadMacros(), { scope = "keep" }, p.ns.MacroLimits())
+		assert.equals("same", plan.outcomes[1].what)
+		assert.equals("Extra", plan.unmatched[1].old.name)
 	end)
 
 	it("sends macros to another player, who reviews them from the inbox", function()

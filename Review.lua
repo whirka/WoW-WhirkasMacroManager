@@ -108,7 +108,16 @@ local function Import()
 		ns.Print("Macros %s: %s.%s", review.restore and "restored" or "imported",
 			#parts > 0 and table.concat(parts, ", ") or "nothing changed",
 			#done.failed > 0 and (" |cffff6060%d didn't work|r (see /mm log)."):format(#done.failed) or "")
-		if #done.failed == 0 and review.onDone then review.onDone() end
+		if #done.failed == 0 and review.onDone then
+			-- The macros now in the game: added, replaced, or there already
+			local imported = {}
+			for i, out in ipairs(plan.outcomes) do
+				if out.what == "create" or out.what == "edit" or out.what == "same" then
+					table.insert(imported, review.macros[i].origin)
+				end
+			end
+			review.onDone(imported)
+		end
 		win:Hide()
 		if ns.RefreshWindow then ns.RefreshWindow() end
 	end
@@ -122,6 +131,9 @@ local function Import()
 		Go()
 	end
 end
+
+-- (the Import button; also for the tests)
+ns.ReviewImport = Import
 
 local function MakeReview()
 	win = W.Window("WhirkasMacroManagerReview", "Whirka's Macro Manager: review before importing", 680, 520)
@@ -184,12 +196,45 @@ local function MakeReview()
 	cancel:SetPoint("RIGHT", importBtn, "LEFT", -8, 0)
 end
 
+-- Rows for the player's macros that nothing here matches (restoring a
+-- backup: the comparison shows them too)
+local function FillExtra(row, x, exact)
+	local m = x.old
+	row.check:Hide()
+	row:SetScript("OnClick", nil)
+	row.icon:SetTexture(W.IconPath(m.icon))
+	row.name:SetText("|cff909090" .. Logic.Plain(m.name) .. "|r")
+	row.tag:SetText(x.scope == "character" and "Character" or "Account")
+	row.detail:SetText(exact and "|cffff6060only in yours: deleted|r" or "|cff909090only in yours: stays|r")
+	row:SetScript("OnEnter", function(self) W.MacroTooltip(self, m) end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- The tooltip for a macro replacing one of the player's: both texts
+local function ChangeTooltip(owner, m, old)
+	W.MacroTooltip(owner, m)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine("Yours now:", 1, 0.82, 0)
+	GameTooltip:AddLine(Logic.Plain(old.body), 0.7, 0.7, 0.7, true)
+	if tostring(old.icon or "") ~= tostring(m.icon or "") then
+		GameTooltip:AddLine("(the icon changes too)", 0.7, 0.7, 0.7)
+	end
+	GameTooltip:Show()
+end
+
 Refresh = function()
 	if not (win and win:IsShown()) then return end
 	local plan = Plan()
 	local risky = 0
-	list:SetData(review.macros, function(row, m, i)
-		local out = plan.outcomes[i]
+	local rows = {}
+	for i, m in ipairs(review.macros) do rows[i] = { m = m, i = i } end
+	if review.restore then
+		for _, x in ipairs(plan.unmatched) do table.insert(rows, { extra = x }) end
+	end
+	list:SetData(rows, function(row, r)
+		if r.extra then return FillExtra(row, r.extra, review.opts.exact) end
+		local m, out = r.m, plan.outcomes[r.i]
+		row.check:Show()
 		row.check:SetChecked(not m.skip)
 		row.check:SetScript("OnClick", function(self)
 			m.skip = not self:GetChecked() or nil
@@ -210,7 +255,9 @@ Refresh = function()
 			if not m.skip then risky = risky + 1 end
 		end
 		row.detail:SetText(detail)
-		row:SetScript("OnEnter", function(self) W.MacroTooltip(self, m) end)
+		row:SetScript("OnEnter", function(self)
+			if out.what == "edit" and out.old then ChangeTooltip(self, m, out.old) else W.MacroTooltip(self, m) end
+		end)
 		row:SetScript("OnLeave", GameTooltip_Hide)
 	end)
 
@@ -223,6 +270,7 @@ Refresh = function()
 	if c.delete > 0 then table.insert(parts, ("|cffff6060%d of yours deleted|r"):format(c.delete)) end
 	if c.same > 0 then table.insert(parts, ("%d you have already"):format(c.same)) end
 	if c.skip > 0 then table.insert(parts, ("%d skipped"):format(c.skip)) end
+	if review.restore and c.unmatched > c.delete then table.insert(parts, ("%d only in yours, staying"):format(c.unmatched - c.delete)) end
 	summary:SetText(#parts > 0 and table.concat(parts, ", ") or "Nothing ticked.")
 
 	local changes = c.create + c.edit + c.delete
@@ -248,17 +296,19 @@ end
 ns.RefreshReview = Refresh
 
 -- Opens the review window for some macros.
--- source: title, restore (a backup: replaces by default, can delete what the
--- backup doesn't have), onDone (after a successful import)
+-- source: title; restore (a backup: compared with the player's macros,
+-- replaces by default, can delete what the backup doesn't have); conflict
+-- (the starting choice for same-name macros); onDone(imported) after a
+-- successful import, with the macros given here that are now in the game
 function ns.Review(macros, source)
 	if not win then MakeReview() end
 	review.macros = {}
 	for i, m in ipairs(macros) do
-		review.macros[i] = { name = m.name, icon = m.icon, body = m.body, scope = m.scope, problem = m.problem }
+		review.macros[i] = { name = m.name, icon = m.icon, body = m.body, scope = m.scope, problem = m.problem, origin = m }
 	end
 	review.restore = source.restore
 	review.onDone = source.onDone
-	review.opts = { scope = "keep", conflict = source.restore and "replace" or "rename", exact = false }
+	review.opts = { scope = "keep", conflict = source.conflict or (source.restore and "replace" or "rename"), exact = false }
 	header:SetText(source.title or "")
 	win:Show()
 	Refresh()

@@ -20,6 +20,7 @@ Dialog.lua
 Widgets.lua
 Macros.lua
 Backup.lua
+Storage.lua
 Comm.lua
 Review.lua
 UI.lua

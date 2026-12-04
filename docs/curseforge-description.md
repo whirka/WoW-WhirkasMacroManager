@@ -16,6 +16,10 @@ Ever lost your macros to a reinstall, wanted to copy a friend's rotation macros,
 - **Restore** a whole backup or just the macros you pick. Optionally delete the macros the backup doesn't have, to get back exactly what you had.
 - **Export** any of your macros, or a whole backup, as a single line of text. Paste it into a website, a file, or a message to a friend.
 - **Import** an export string with `/mm import`: line breaks and text around it don't matter, and a damaged or cut-short string is caught before anything happens.
+- **Search** your macros by name or text.
+- **Sets:** save groups of macros under a name (your raid macros, your PvP ones...) and load them again with one click.
+- **Storage beyond the game's limit:** move macros you don't need right now out of your macro list to free their slots, and put them back later.
+- **Compare a backup with your macros now** before restoring: what changed, what's new, and what's only in yours. Hover over a macro to see both versions.
 - **Send macros to other players** who have Whirka's Macro Manager: to one player, or to your party, raid or guild. They're asked first, and what they get waits in their inbox until they look it over.
 
 ## Safeguards
@@ -36,6 +40,8 @@ Ever lost your macros to a reinstall, wanted to copy a friend's rotation macros,
 | `/mm export` | All your macros as text to copy |
 | `/mm import` | Paste macros someone exported |
 | `/mm send [player]` | Sends the macros ticked in the window |
+| `/mm storage` | Macros you moved out of your macro list |
+| `/mm sets` | Your saved sets of macros |
 | `/mm inbox` | Macros other players sent you |
 | `/mm log` | What Whirka's Macro Manager did recently |
 

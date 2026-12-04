@@ -120,11 +120,14 @@ end
 --   limits: { account = 120, character = 18 }: how many macros fit
 -- Returns a plan: creates { scope, name, macro }, edits { scope, old, macro },
 -- deletes { scope, old }, outcomes (one per incoming macro: what = "create",
--- "edit", "same", "skip" or "unticked", name, scope, why) and counts.
+-- "edit", "same", "skip" or "unticked", name, scope, why, and old: the
+-- player's macro it matched), unmatched (the player's macros in the target
+-- scopes that nothing here matches: { scope, old }, deleted when exact) and
+-- counts.
 function Logic.PlanImport(incoming, existing, opts, limits)
 	local conflict = opts.exact and "replace" or opts.conflict or "rename"
-	local plan = { creates = {}, edits = {}, deletes = {}, outcomes = {},
-		counts = { create = 0, edit = 0, same = 0, skip = 0, unticked = 0, delete = 0 } }
+	local plan = { creates = {}, edits = {}, deletes = {}, outcomes = {}, unmatched = {},
+		counts = { create = 0, edit = 0, same = 0, skip = 0, unticked = 0, delete = 0, unmatched = 0 } }
 
 	local pool, taken, free = {}, {}, {}
 	for _, scope in ipairs(Logic.SCOPES) do
@@ -159,6 +162,7 @@ function Logic.PlanImport(incoming, existing, opts, limits)
 			out.what, out.why = "skip", m.problem
 		else
 			local e, sameText = Match(scope, m)
+			out.old = e and e.m
 			if e and sameText and SameIcon(e.m.icon, m.icon) then
 				e.used = true
 				out.what = "same"
@@ -178,11 +182,12 @@ function Logic.PlanImport(incoming, existing, opts, limits)
 		end
 	end
 
-	if opts.exact then
-		for _, scope in ipairs(Logic.SCOPES) do
-			if opts.scope == "keep" or opts.scope == nil or opts.scope == scope then
-				for _, e in ipairs(pool[scope]) do
-					if not e.used then
+	for _, scope in ipairs(Logic.SCOPES) do
+		if opts.scope == "keep" or opts.scope == nil or opts.scope == scope then
+			for _, e in ipairs(pool[scope]) do
+				if not e.used then
+					table.insert(plan.unmatched, { scope = scope, old = e.m })
+					if opts.exact then
 						table.insert(plan.deletes, { scope = scope, old = e.m })
 						free[scope] = free[scope] + 1
 					end
@@ -208,7 +213,36 @@ function Logic.PlanImport(incoming, existing, opts, limits)
 		plan.counts[out.what] = plan.counts[out.what] + 1
 	end
 	plan.counts.delete = #plan.deletes
+	plan.counts.unmatched = #plan.unmatched
 	return plan
+end
+
+-- Macros whose name or text contains `query` (any case; plain text, not a
+-- pattern). All of them for an empty query.
+function Logic.Filter(macros, query)
+	query = (query or ""):match("^%s*(.-)%s*$"):lower()
+	if query == "" then return macros end
+	local out = {}
+	for _, m in ipairs(macros) do
+		if (m.name or ""):lower():find(query, 1, true) or (m.body or ""):lower():find(query, 1, true) then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
+-- A macro as it's kept in the saved data (backups, sets, storage): only
+-- what's needed to put it back
+function Logic.Keep(m)
+	return { name = m.name, icon = m.icon, body = m.body, scope = m.scope }
+end
+
+-- The entry in `list` (sets) named `name`, any case
+function Logic.FindNamed(list, name)
+	name = name:lower()
+	for i, x in ipairs(list) do
+		if (x.name or ""):lower() == name then return x, i end
+	end
 end
 
 -- Backups ---------------------------------------------------------------------

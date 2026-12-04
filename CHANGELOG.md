@@ -1,5 +1,12 @@
 # Whirka's Macro Manager
 
+## v0.3.0-beta
+
+- Search your macros by name or text (Macros and Storage tabs).
+- Sets: tick macros and Save as set to keep them under a name, then load the set again any time from the Sets tab. `/mm sets`.
+- Storage: move macros out of your macro list to free their slots, beyond the game's limit, and put them back later from the Storage tab. `/mm storage`. Moving takes them off your action bars.
+- Comparing a backup: Compare / restore now also lists the macros only you have, and hovering over a macro that would be replaced shows your current version too.
+
 ## v0.2.0-beta
 
 - Export strings are much smaller (typically 3 to 5 times), and sending macros to another player is that much faster. Strings exported with v0.1.0-beta still import.

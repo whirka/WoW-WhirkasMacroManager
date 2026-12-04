@@ -86,7 +86,48 @@ describe("planning an import", function()
 
 	it("counts what happens", function()
 		local plan = Logic.PlanImport({ M("Heal"), M("Fear"), M("Taunt", "x") }, mine, { scope = "keep", conflict = "replace" }, LIMITS)
-		assert.same({ create = 1, edit = 1, same = 1, skip = 0, unticked = 0, delete = 0 }, plan.counts)
+		assert.same({ create = 1, edit = 1, same = 1, skip = 0, unticked = 0, delete = 0, unmatched = 1 }, plan.counts)
+	end)
+
+	it("compares: says which of the player's macros each one matched, and which nothing matched", function()
+		local plan = Logic.PlanImport({ M("Taunt", "/cast Growl"), M("Heal") }, mine, { scope = "keep", conflict = "replace" }, LIMITS)
+		assert.equals("/cast Taunt", plan.outcomes[1].old.body)
+		assert.equals("Heal", plan.outcomes[2].old.name)
+		assert.equals(1, #plan.unmatched)
+		assert.equals("Mount", plan.unmatched[1].old.name)
+		assert.equals(0, #plan.deletes) -- not exact: they stay
+	end)
+end)
+
+describe("searching", function()
+	local macros = { M("Heal", "/cast Flash Heal"), M("Taunt", "/cast Growl"), M("Mount", "/run x()") }
+
+	it("matches names and text, any case", function()
+		assert.equals(3, #Logic.Filter(macros, ""))
+		assert.equals(3, #Logic.Filter(macros, nil))
+		assert.equals(1, #Logic.Filter(macros, "  heal "))
+		assert.equals("Taunt", Logic.Filter(macros, "GROWL")[1].name)
+		assert.equals(0, #Logic.Filter(macros, "nothing"))
+	end)
+
+	it("takes the text as it is, not as a pattern", function()
+		assert.equals("Mount", Logic.Filter(macros, "x()")[1].name)
+		assert.equals(0, #Logic.Filter(macros, "%a"))
+	end)
+end)
+
+describe("saved macros", function()
+	it("keep only what's needed", function()
+		assert.same({ name = "A", icon = 1, body = "b", scope = "account" },
+			Logic.Keep({ name = "A", icon = 1, body = "b", scope = "account", index = 7, skip = true }))
+	end)
+
+	it("are found by name, any case", function()
+		local sets = { { name = "Raid" }, { name = "PvP" } }
+		local set, i = Logic.FindNamed(sets, "pvp")
+		assert.equals(sets[2], set)
+		assert.equals(2, i)
+		assert.is_nil(Logic.FindNamed(sets, "Dungeon"))
 	end)
 end)
 
