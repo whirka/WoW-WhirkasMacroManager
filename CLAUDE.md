@@ -5,6 +5,12 @@ A WoW addon: back up, export, import and share macros. Players send macros to ea
 - **Client:** "WoW Forever", interface `16001`, Lua 5.1. Its API is mostly retail's, but not all; check before assuming a retail function exists. Call the `C_*` version when it exists and fall back to the old global (see `Comm.lua`'s addon message helpers). Keep doing that.
 - **Safety first:** received or pasted text is never run (no `loadstring`): it's parsed by `Codec.Decode`, which checks a checksum and cleans every field. Nothing reaches the player's macros except through the review window (`ns.Review`), which takes a backup (`ns.TakeBackup("before", ...)`) and asks before replacing or deleting anything. Keep every new import path going through it.
 
+## Compatibility rules
+
+Players keep export strings for years and carry backups across versions. Every release must still read everything an older release wrote:
+- **Never remove an old decoder.** A changed export or message format gets a new prefix number (`!MM3!`, ...); `Codec.Decode` keeps reading every older number. Each format has a fixture in `spec/codec_spec.lua`: a real string made by the version that introduced it, which must keep importing. Add one when adding a format; never change or delete one.
+- **A change to how saved data is laid out comes with a conversion.** `Logic.FillDefaults` only adds missing settings. If backups, the inbox or any setting change shape (a renamed field, a different table layout), convert old saved data at load (in `InitDB`, Core.lua), keyed on a saved data version number (add `dataVersion` when the first conversion is needed), and add a test that loads data in the old shape. Never drop data a conversion doesn't understand.
+
 ## Files
 
 | File | What |

@@ -118,6 +118,25 @@ describe("macros", function()
 		assert.is_nil((Codec.Decode(broken)))
 	end)
 
+	-- Fixtures: a real string from each format's first release. They must keep
+	-- importing in every later version (see Compatibility rules in CLAUDE.md).
+	-- Never change or delete one; add one for each new format.
+	it("from every released format still import", function()
+		local fixtures = {
+			-- v0.1.0-beta
+			"!MM1!MjpNTTE6MTE6MjYxOjQ6SGVhbDY6MTM1OTA3MTphNDE6I3Nob3d0b29sdGlwCi9jYXN0IFtAbW91c2VvdmVyLGhlbHBdIEhlYWw1Mjo5OlBpcGVzIHwgfjIxOklOVl9NaXNjX1F1ZXN0aW9uTWFyazE6YzExOi9zYXkgYSB8fCBiZjFlOTI5MjM=!",
+			-- v0.2.0-beta (compressed)
+			"!MM2!eJwVzbEKwkAMANDdrwi4CjVnW2kmRx1OdHERKfEI9PA0pbkqQvHb1Q94PEfeIyGSq5FK2gqnmnBVNcs1EpdIc+v0lVVTjv2sCGwZzpu7jib6lGHRSeov8GeVo4YOsReDCT4Oabc/tT5aaI+jWI768DzckMIvK4zfwDBNcP3+8ekpIw==!",
+		}
+		for _, text in ipairs(fixtures) do
+			local back = assert(Codec.Decode(text))
+			assert.same({
+				{ name = "Heal", icon = 135907, body = "#showtooltip\n/cast [@mouseover,help] Heal", scope = "account" },
+				{ name = "Pipes | ~", icon = "INV_Misc_QuestionMark", body = "/say a || b", scope = "character" },
+			}, back)
+		end
+	end)
+
 	it("are compressed", function()
 		local many = {}
 		for i = 1, 40 do
