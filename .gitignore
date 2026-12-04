@@ -1,0 +1,29 @@
+# Build output (scripts/build.ps1, the BigWigs packager)
+.release/
+*.zip
+
+# Planning notes: never committed
+docs/Planning/
+
+# Personal, machine-specific notes for Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Raw game screenshots (they show names and chat): commit only redacted copies
+media/WoWScrnShot_*
+
+# Editors
+.vscode/
+.idea/
+*.code-workspace
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Backups / temp files
+*.bak
+*.tmp
+*.orig
+*~

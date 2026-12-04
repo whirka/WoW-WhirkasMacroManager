@@ -1,0 +1,20 @@
+# BigWigs packager settings: https://github.com/BigWigsMods/packager
+package-as: WhirkasMacroManager
+
+# Changelog shown on CurseForge for each release
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Files that are part of the repo but not the addon
+ignore:
+  - README.md
+  - CHANGELOG.md
+  - CLAUDE.md
+  - RELEASING.md
+  - scripts
+  - media
+  - docs
+  - .luacheckrc
+  - .busted
+  - spec

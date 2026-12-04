@@ -1,0 +1,9 @@
+-- busted settings: run `busted` in this folder (or .\scripts\test.ps1)
+return {
+	default = {
+		ROOT = { "spec" },
+		pattern = "_spec",
+		lpath = "./?.lua",
+		verbose = true,
+	},
+}

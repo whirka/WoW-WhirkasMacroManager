@@ -1,0 +1,47 @@
+# Builds the addon and uploads it to CurseForge (and a GitHub release) when a
+# version tag is pushed:  git tag v0.1.0 && git push origin v0.1.0
+#
+# Needs repository secrets (Settings > Secrets and variables > Actions):
+#   CFAPIKEY  - a CurseForge API token: https://authors.curseforge.com/account/api-tokens
+#               (the packager reads it as the CF_API_KEY environment variable)
+# and "## X-Curse-Project-ID: <id>" in WhirkasMacroManager.toc (not there yet: see
+# RELEASING.md). Without them the zip is still built and attached to the
+# GitHub release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CFAPIKEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check out (with history, for the changelog and version)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lint (stops the release on a Lua error or warning)
+        uses: lunarmodules/luacheck@v1
+
+      - name: Unit tests (stop the release on a failure)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1 liblua5.1-0-dev luarocks
+          sudo luarocks install busted
+          busted --lua=lua5.1
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        # If the packager can't tell which game version "## Interface: 16001"
+        # is, name it here, e.g.:
+        # with:
+        #   args: -g <game version>

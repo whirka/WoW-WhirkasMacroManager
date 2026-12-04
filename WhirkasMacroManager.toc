@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Whirka's Macro Manager
+## Notes: Back up, export, import and share your macros with other players who have Whirka's Macro Manager. /mm
+## Version: @project-version@
+## Author: Whirka
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+## Category: Chat & Communication
+## SavedVariables: WhirkasMacroManagerDB
+## X-Website: https://github.com/whirka/WoW-WhirkasMacroManager
+
+Defaults.lua
+Codec.lua
+Logic.lua
+Core.lua
+Dialog.lua
+Widgets.lua
+Macros.lua
+Backup.lua
+Comm.lua
+Review.lua
+UI.lua
