@@ -1,5 +1,10 @@
 # Whirka's Macro Manager
 
+## v0.2.0-beta
+
+- Export strings are much smaller (typically 3 to 5 times), and sending macros to another player is that much faster. Strings exported with v0.1.0-beta still import.
+- To send macros to each other, both players need this version or later.
+
 ## v0.1.0-beta
 
 First beta.

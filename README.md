@@ -8,6 +8,7 @@ Everything is in Whirka's Macro Manager's window: `/mm`.
 | Path | What |
 | --- | --- |
 | `WhirkasMacroManager.toc`, `*.lua` | The addon (what ships) |
+| `Libs/` | Bundled libraries: LibStub, LibDeflate (compression) |
 | `.pkgmeta` | BigWigs packager settings (what's left out of the zip, changelog) |
 | `.github/workflows/release.yml` | Builds and uploads a release when a `v*` tag is pushed |
 | `scripts/build.ps1` | Builds the same zip locally |
@@ -50,7 +51,7 @@ Then:
 .\scripts\test.ps1
 ```
 
-Logic that's testable outside the game goes in `Codec.lua` and `Logic.lua`, which use no game API.
+Logic that's testable outside the game goes in `Codec.lua` and `Logic.lua`, which use no game API (Codec uses the bundled LibDeflate).
 
 ## Releasing to CurseForge
 

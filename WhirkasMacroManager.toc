@@ -9,6 +9,9 @@
 ## X-Curse-Project-ID: 1850158
 ## X-Website: https://github.com/whirka/WoW-WhirkasMacroManager
 
+Libs\LibStub\LibStub.lua
+Libs\LibDeflate\LibDeflate.lua
+
 Defaults.lua
 Codec.lua
 Logic.lua

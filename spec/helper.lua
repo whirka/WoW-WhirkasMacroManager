@@ -8,8 +8,10 @@ function helper.load(file, ns)
 	return ns
 end
 
--- Codec and Logic, which need no game API
+-- Codec and Logic, which need no game API (only the bundled LibDeflate)
 function helper.pure()
+	dofile("Libs/LibStub/LibStub.lua")
+	dofile("Libs/LibDeflate/LibDeflate.lua")
 	local ns = helper.load("Codec.lua")
 	helper.load("Logic.lua", ns)
 	return ns

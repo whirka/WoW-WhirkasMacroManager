@@ -4,7 +4,7 @@ std = "lua51"
 max_line_length = false
 codes = true
 
-exclude_files = { ".release/", ".luacheckrc" }
+exclude_files = { ".release/", ".luacheckrc", "Libs/" } -- (Libs: bundled libraries, not ours)
 
 ignore = {
 	"212/self", -- unused self in methods
@@ -29,7 +29,7 @@ read_globals = {
 	"date", "time", "strtrim",
 
 	-- Namespaces and tables
-	"C_Timer", "C_ChatInfo", "C_GuildInfo", "C_FriendList", "Enum", "Settings",
+	"LibStub", "C_Timer", "C_ChatInfo", "C_GuildInfo", "C_FriendList", "Enum", "Settings",
 
 	-- Frames and UI
 	"CreateFrame", "UIParent", "GameTooltip", "GameTooltip_Hide", "ChatFontNormal",

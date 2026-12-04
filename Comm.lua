@@ -18,7 +18,7 @@ local Codec, Logic = ns.Codec, ns.Logic
 
 local PREFIX = "WhirkasMacroMgr"
 local CHUNK = 220 -- characters of export text per message (255 at most, with the header)
-local MAX_CHUNKS = 400
+local MAX_CHUNKS = math.ceil(Codec.MAX_TEXT / CHUNK) + 1
 local OFFER_TIMEOUT = 90 -- seconds the receiver has to accept
 local STALL_TIMEOUT = 45 -- a transfer with nothing new for this long has stopped
 local MAX_INBOX = 30

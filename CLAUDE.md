@@ -9,9 +9,10 @@ A WoW addon: back up, export, import and share macros. Players send macros to ea
 
 | File | What |
 | --- | --- |
-| `WhirkasMacroManager.toc` | Load order: Defaults, Codec, Logic, Core, Dialog, Widgets, Macros, Backup, Comm, Review, UI. |
+| `WhirkasMacroManager.toc` | Load order: Libs (LibStub, LibDeflate), Defaults, Codec, Logic, Core, Dialog, Widgets, Macros, Backup, Comm, Review, UI. |
+| `Libs/` | Bundled libraries, copied unchanged: LibStub (public domain) and LibDeflate 1.0.2 (zlib licence), from Questie's copies. Not linted. Never edit them; to update, replace the file with a newer release. |
 | `Defaults.lua` | Default settings. `ns.LIST_KEYS` are lists, filled only when missing (never merged). |
-| `Codec.lua` | **No game API**, unit-tested. Base64, Adler-32, length-prefixed fields, `Encode` / `Decode` of export strings, `CleanMacro`, `Fingerprint`. |
+| `Codec.lua` | **No game API** (only LibDeflate), unit-tested. Base64, Adler-32, length-prefixed fields, `Encode` / `Decode` of export strings, `CleanMacro`, `Fingerprint`. |
 | `Logic.lua` | **No game API**, unit-tested. `PlanImport` (what an import does), backup pruning, addon message `Build` / `Parse`, the send throttle, name helpers. Put new testable logic here. |
 | `Core.lua` | Saved data, `ns.Print` / `ns.Log`, `ns.CharKey`, `/mm`. Other files run setup through `ns.OnLoad(fn)`. |
 | `Dialog.lua` | Its own confirmation dialog (`ns.Confirm`, `ns.ConfirmYesNo`), from Bag Bouncer: one at a time, queued. |
@@ -44,7 +45,7 @@ Machine-specific paths (the game folder, the account folder) are in `CLAUDE.loca
 
 ## How it works
 
-- **Export strings:** `!MM1!` + base64 + `!`. Inside: `Pack` fields `MM`, format `1`, the count, then one packed `{ name, icon, scope a/c, body }` per macro (later versions may add fields: old ones ignore them), then the checksum. Whitespace and text around the export are ignored, so line-wrapped pastes work. A changed format gets a new prefix number (`!MM2!`); older versions then say "made by a newer version".
+- **Export strings:** `!MM2!` + base64 + `!`. Inside the base64: `Pack` fields `MM`, format `1`, the count, then one packed `{ name, icon, scope a/c, body }` per macro (later versions may add fields: old ones ignore them), compressed with `LibDeflate:CompressZlib` at `Codec.LEVEL` (9). zlib's own Adler-32 catches damage (`DecompressZlib` gives nil). Typical sets shrink 3-5x; a worst-case full set (138 macros of 255 letters) takes about 130 ms to compress at level 9 in Lua 5.1 (25 ms at level 5, 7% bigger), and under 10 ms to decompress. `MAX_TEXT` / `MAX_RAW` cap the text before and after decompressing. The first format, `!MM1!` (the same fields, uncompressed, with `Codec.Checksum` after them), is still read: `Codec.EncodeV1`, also the fallback if LibDeflate is missing. Whitespace and text around the export are ignored, so line-wrapped pastes work. A changed format gets a new prefix number (`!MM3!`); older versions then say "made by a newer version". Base64 rather than LibDeflate's 8-bit addon-channel encoding, because it's one format for exports and messages and it's unknown whether this client's addon messages carry every byte.
 - **Macros:** account macros are indexes 1..`MAX_ACCOUNT_MACROS`, character macros after. The game keeps each sorted by name, so indexes move on every change: `ApplyPlan` finds each macro again by name and text right before changing it (deletes only an exact match). Changing macros is refused in combat.
 - **Imports** (`Logic.PlanImport`): per macro, the same name and text (and icon) → "you have it already"; same name → replace / rename ("Name 2") / skip, as chosen; else new. No room → skipped. Restoring a backup can be "exact": also deletes the player's macros the backup doesn't have (only in the target scope), which forces replace. Macros over 255 letters are marked, never cut. Macros using `/run`, `/script`, `/console`, `/dump`, `/tinspect` or `/click` are flagged with a warning.
 - **Backups:** `fingerprint` (Codec) tells whether macros changed since the character's last backup. Automatic ones (`auto`, `before`) are pruned to `keepAutoBackups` per character; `manual` ones (by hand, or "Keep") never are. No automatic backup when the game reports zero macros (they may not be loaded yet).

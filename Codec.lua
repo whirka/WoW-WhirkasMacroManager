@@ -1,22 +1,30 @@
 -- Whirka's Macro Manager: macros as text and back, for export strings and addon
 -- messages. No game API: unit-tested in spec/.
 --
--- An export string is "!MM1!", base64, then "!". Base64 because the text
--- goes through edit boxes, chat, web pages and addon messages: it has no "|"
--- (the game's escape character), no line breaks and nothing a chat window
--- mangles. Inside are length-prefixed fields (Pack) and an Adler-32
--- checksum, so a string cut short or changed on the way is refused before
--- anything is imported. Received text is only parsed, never run as Lua.
+-- An export string is "!MM2!", base64, then "!". Inside the base64:
+-- length-prefixed fields (Pack), compressed with zlib (LibDeflate), whose
+-- checksum catches a string cut short or changed on the way before anything
+-- is imported. Base64 because the text goes through edit boxes, chat, web
+-- pages and addon messages: it has no "|" (the game's escape character), no
+-- line breaks and nothing a chat window mangles. The first format, "!MM1!",
+-- had the fields uncompressed with an Adler-32 checksum after them; it's
+-- still read. Received text is only parsed, never run as Lua.
 
 local _, ns = ...
 local Codec = {}
 ns.Codec = Codec
 
-Codec.PREFIX = "!MM1!"
+Codec.PREFIX = "!MM2!"
+Codec.LEVEL = 9 -- zlib compression level (1 fastest .. 9 smallest)
 Codec.MAX_NAME = 16 -- letters in a macro's name (the game's macro window allows 16)
 Codec.MAX_BODY = 255 -- letters in a macro (the game's macro window allows 255)
 Codec.MAX_MACROS = 500 -- in one export
-Codec.MAX_TEXT = 300000 -- characters in an export string
+-- Characters in an export string: a full set of 138 macros of 255 letters
+-- that don't compress at all is about 50000
+Codec.MAX_TEXT = 80000
+-- Characters once decompressed. (A small text can decompress to something
+-- huge; past this it's refused.)
+Codec.MAX_RAW = 200000
 
 -- Base64 ----------------------------------------------------------------------
 
@@ -176,13 +184,29 @@ function Codec.Fingerprint(macros)
 	return Codec.Checksum(Codec.Pack(MacroFields(macros)))
 end
 
+local function Deflate()
+	return LibStub and LibStub:GetLibrary("LibDeflate", true)
+end
+
 -- macros: { { name, icon, body, scope = "account" or "character" }, ... }
+-- (the closing "!" marks the end, so text pasted right after it isn't read
+-- as part of the export)
 function Codec.Encode(macros)
 	local raw = Codec.Pack(MacroFields(macros))
-	-- (the closing "!" marks the end, so text pasted right after it isn't
-	-- read as part of the export)
-	return Codec.PREFIX .. Codec.ToBase64(raw .. Codec.Checksum(raw)) .. "!"
+	local LD = Deflate()
+	if not LD then return Codec.EncodeV1(macros) end
+	return Codec.PREFIX .. Codec.ToBase64(LD:CompressZlib(raw, { level = Codec.LEVEL })) .. "!"
 end
+
+-- The first format: not compressed. Still read; written only if LibDeflate
+-- is missing.
+function Codec.EncodeV1(macros)
+	local raw = Codec.Pack(MacroFields(macros))
+	return "!MM1!" .. Codec.ToBase64(raw .. Codec.Checksum(raw)) .. "!"
+end
+
+local DAMAGED = "the text is damaged or cut short"
+local NEWER = "it was made by a newer version of Whirka's Macro Manager: update the addon"
 
 -- The macros in an export string (cleaned with CleanMacro), or nil and why
 -- not, in words for the player. Spaces and line breaks in the text are
@@ -192,17 +216,30 @@ function Codec.Decode(text)
 	text = text:gsub("%s+", "")
 	local version, data = text:match("!MM(%d+)!([%w%+/=]*)")
 	if not version then return nil, "this isn't a Whirka's Macro Manager export (one starts with " .. Codec.PREFIX .. ")" end
-	if version ~= "1" then return nil, "it was made by a newer version of Whirka's Macro Manager: update the addon" end
+	if version ~= "1" and version ~= "2" then return nil, NEWER end
 	if #data > Codec.MAX_TEXT then return nil, "it's too long" end
 	local raw = Codec.FromBase64(data)
-	if not raw or #raw < 9 then return nil, "the text is damaged or cut short" end
-	local packed, sum = raw:sub(1, -9), raw:sub(-8)
-	if Codec.Checksum(packed) ~= sum then return nil, "the text is damaged or cut short" end
+	if not raw or #raw < 9 then return nil, DAMAGED end
+
+	local packed
+	if version == "1" then
+		local sum
+		packed, sum = raw:sub(1, -9), raw:sub(-8)
+		if Codec.Checksum(packed) ~= sum then return nil, DAMAGED end
+	else
+		local LD = Deflate()
+		if not LD then return nil, "the compression library is missing: reinstall the addon" end
+		-- (zlib carries its own checksum: a damaged text gives nil)
+		local ok, out, extra = pcall(LD.DecompressZlib, LD, raw)
+		if not (ok and type(out) == "string" and extra == 0) then return nil, DAMAGED end
+		if #out > Codec.MAX_RAW then return nil, "it's too long" end
+		packed = out
+	end
 
 	local fields = Codec.Unpack(packed, Codec.MAX_MACROS + 3)
 	local n = fields and tonumber(fields[3])
 	if not (n and fields[1] == "MM" and n == #fields - 3) then return nil, "the text is damaged" end
-	if fields[2] ~= "1" then return nil, "it was made by a newer version of Whirka's Macro Manager: update the addon" end
+	if fields[2] ~= "1" then return nil, NEWER end
 	local macros = {}
 	for i = 1, n do
 		-- (later versions may add fields to a macro: they're ignored here)

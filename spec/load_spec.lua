@@ -8,7 +8,8 @@ local function readToc()
 	local files = {}
 	for line in io.lines("WhirkasMacroManager.toc") do
 		line = line:gsub("%s+$", "")
-		if line ~= "" and not line:find("^#") then table.insert(files, line) end
+		-- (the TOC uses Windows paths; the tests may run on Linux)
+		if line ~= "" and not line:find("^#") then table.insert(files, (line:gsub("\\", "/"))) end
 	end
 	return files
 end
@@ -84,6 +85,7 @@ local function NewPlayer(name, world)
 			SendAddonMessage = function(prefix, text, chatType, target)
 				assert(#text <= 255, "addon message too long: " .. #text)
 				table.insert(world.bus, { from = name, prefix = prefix, text = text, chatType = chatType, target = target })
+				table.insert(world.sent, { text = text, at = world.now })
 			end,
 		},
 		SlashCmdList = {},
@@ -125,7 +127,7 @@ local function NewPlayer(name, world)
 end
 
 local function NewWorld()
-	return { now = 0, bus = {}, timers = {}, players = {} }
+	return { now = 0, bus = {}, sent = {}, timers = {}, players = {} }
 end
 
 -- Delivers messages and runs timers until nothing's left to do
@@ -159,6 +161,14 @@ end
 
 local function Add(p, name, body, perCharacter)
 	p.env.CreateMacro(name, 134400, body or ("/say " .. name), perCharacter)
+end
+
+-- Text that doesn't compress, so a send of it takes many parts
+local function Noise(length, seed)
+	math.randomseed(seed)
+	local t = {}
+	for j = 1, length do t[j] = string.char(math.random(33, 126)) end
+	return table.concat(t)
 end
 
 describe("Whirka's Macro Manager in a pretend game", function()
@@ -231,7 +241,7 @@ describe("Whirka's Macro Manager in a pretend game", function()
 	it("sends macros to another player, who reviews them from the inbox", function()
 		local world = NewWorld()
 		local alice, bob = Join(world, "Alice"), Join(world, "Bob")
-		for i = 1, 30 do Add(alice, ("Macro %02d"):format(i), ("/say %d "):format(i) .. ("x"):rep(200)) end
+		for i = 1, 30 do Add(alice, ("Macro %02d"):format(i), "/say " .. Noise(200, i)) end
 		local asked
 		bob.ns.Confirm = function(d)
 			asked = d.text
@@ -247,7 +257,13 @@ describe("Whirka's Macro Manager in a pretend game", function()
 		assert.equals("Alice", inbox[1].from)
 		assert.equals(30, inbox[1].count)
 		assert.truthy(alice.Said("Bob got your macros"))
-		assert.truthy(world.now > 20) -- throttled: it took a while
+		-- Throttled: a burst of 8 messages, then one a second
+		local parts, last = 0, 0
+		for _, m in ipairs(world.sent) do
+			if m.text:find("^D~") then parts, last = parts + 1, m.at end
+		end
+		assert.truthy(parts > 20, "only " .. parts .. " parts")
+		assert.truthy(last >= parts - 10, ("%d parts all sent by %ds"):format(parts, last))
 		assert.equals(0, #bob.store.account) -- nothing imported yet
 
 		local macros = assert(bob.ns.Codec.Decode(inbox[1].text))
@@ -295,7 +311,7 @@ describe("Whirka's Macro Manager in a pretend game", function()
 	it("drops a transfer that stops arriving", function()
 		local world = NewWorld()
 		local alice, bob = Join(world, "Alice"), Join(world, "Bob")
-		for i = 1, 20 do Add(alice, "M" .. i, ("x"):rep(200)) end
+		for i = 1, 20 do Add(alice, "M" .. i, Noise(200, i)) end
 		bob.ns.Confirm = function(d) d.buttons[1].fn(d.data) end
 		alice.ns.SendMacros(alice.ns.AllMacros(), "WHISPER", "Bob")
 		-- Alice goes offline after a few parts

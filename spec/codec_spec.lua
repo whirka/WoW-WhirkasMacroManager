@@ -64,7 +64,7 @@ describe("macros", function()
 
 	it("round-trip through an export string", function()
 		local text = Codec.Encode(macros)
-		assert.truthy(text:find("^!MM1![%w%+/=]+!$"))
+		assert.truthy(text:find("^!MM2![%w%+/=]+!$"))
 		local back = assert(Codec.Decode(text))
 		assert.equals(3, #back)
 		for i, m in ipairs(macros) do
@@ -84,23 +84,48 @@ describe("macros", function()
 
 	it("are refused when the text was changed or cut short", function()
 		local text = Codec.Encode(macros)
-		local pos = 30
-		local changed = text:sub(1, pos - 1) .. (text:sub(pos, pos) == "A" and "B" or "A") .. text:sub(pos + 1)
-		local ok, err = Codec.Decode(changed)
-		assert.is_nil(ok)
-		assert.truthy(err:find("damaged"))
+		-- (not the last few characters: base64's padding bits can change unnoticed)
+		for pos = 6, #text - 6, 3 do
+			local changed = text:sub(1, pos - 1) .. (text:sub(pos, pos) == "A" and "B" or "A") .. text:sub(pos + 1)
+			local ok, err = Codec.Decode(changed)
+			assert.is_nil(ok, "a change at " .. pos .. " wasn't caught")
+			assert.truthy(err:find("damaged"))
+		end
 		assert.is_nil((Codec.Decode(text:sub(1, #text - 12))))
 	end)
 
 	it("explain what's wrong with text that isn't an export", function()
 		local _, err = Codec.Decode("hello")
 		assert.truthy(err:find("isn't a Whirka's Macro Manager export"))
-		_, err = Codec.Decode("!MM2!abcd")
+		_, err = Codec.Decode("!MM3!abcd")
 		assert.truthy(err:find("newer version"))
 		_, err = Codec.Decode(nil)
 		assert.truthy(err)
 		_, err = Codec.Decode(Codec.Encode({}))
 		assert.truthy(err:find("no macros"))
+	end)
+
+	it("from the first format (not compressed) still import", function()
+		local v1 = "!MM1!MjpNTTE6MTE6MjYxOjQ6SGVhbDY6MTM1OTA3MTphNDE6I3Nob3d0b29sdGlwCi9jYXN0IFtAbW91c2VvdmVyLGhlbHBdIEhlYWw1Mjo5OlBpcGVzIHwgfjIxOklOVl9NaXNjX1F1ZXN0aW9uTWFyazE6YzExOi9zYXkgYSB8fCBiZjFlOTI5MjM=!"
+		local back = assert(Codec.Decode(v1))
+		assert.equals(2, #back)
+		assert.equals("Heal", back[1].name)
+		assert.equals(135907, back[1].icon)
+		assert.equals("/say a || b", back[2].body)
+		assert.equals("character", back[2].scope)
+		assert.equals(3, #assert(Codec.Decode(Codec.EncodeV1(macros))))
+		local broken = v1:sub(1, 40) .. "A" .. v1:sub(42)
+		assert.is_nil((Codec.Decode(broken)))
+	end)
+
+	it("are compressed", function()
+		local many = {}
+		for i = 1, 40 do
+			many[i] = { name = "Heal " .. i, body = "#showtooltip\n/cast [@mouseover,help,nodead][help,nodead][@player] Flash Heal", scope = "account" }
+		end
+		local compressed, plain = #Codec.Encode(many), #Codec.EncodeV1(many)
+		assert.truthy(compressed < plain / 4, ("%d isn't much smaller than %d"):format(compressed, plain))
+		assert.equals(40, #assert(Codec.Decode(Codec.Encode(many))))
 	end)
 
 	it("are cleaned on the way in", function()
